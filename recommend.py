@@ -1,42 +1,32 @@
 import pandas as pd
-from sentence_transformers import SentenceTransformer
-import faiss
-import numpy as np
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
 
-# Load catalog data
+# Load catalog
 df = pd.read_csv("catalog.csv")
 
-# Load embedding model
-model = SentenceTransformer('all-MiniLM-L6-v2')
+texts = df["name"].astype(str).tolist()
 
-# Convert assessment names to list
-texts = df['name'].astype(str).tolist()
+# TF-IDF vectorizer
+vectorizer = TfidfVectorizer()
 
-# Create embeddings
-embeddings = model.encode(texts)
-
-# Create FAISS index
-dimension = embeddings.shape[1]
-
-index = faiss.IndexFlatL2(dimension)
-
-index.add(np.array(embeddings))
+tfidf_matrix = vectorizer.fit_transform(texts)
 
 
 def recommend(query, top_k=5):
 
-    # Convert query to embedding
-    query_embedding = model.encode([query])
+    query_vector = vectorizer.transform([query])
 
-    # Search similar assessments
-    distances, indices = index.search(
-        np.array(query_embedding),
-        top_k
-    )
+    similarities = cosine_similarity(
+        query_vector,
+        tfidf_matrix
+    ).flatten()
+
+    top_indices = similarities.argsort()[-top_k:][::-1]
 
     results = []
 
-    for idx in indices[0]:
+    for idx in top_indices:
 
         results.append({
             "name": df.iloc[idx]["name"],
